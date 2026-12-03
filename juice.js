@@ -68,11 +68,10 @@ export function finished(s, nbrs, i) {
 /**
  * A tap on this open number was a sweep that couldn't fire: it still has
  * unmarked capped neighbours, so the marks round it must not add up. (A tap
- * on a zero, broken comb or a finished number isn't refused, just idle; nor
- * is a Scout, which is never swept — its tap is idle too, so the shake keeps
- * meaning "your marks don't add up".)
+ * on a zero, broken comb or a finished number isn't refused, just idle.)
+ * A Scout is swept over its whole range, so it is refused the same way.
  */
-export const refused = (s, nbrs, i) => !!s.open[i] && !isScout(s, i) && showsNumber(s, i) && !finished(s, nbrs, i);
+export const refused = (s, nbrs, i) => !!s.open[i] && showsNumber(s, i) && !finished(s, nbrs, i);
 
 // ── easing, over t in 0..1 ──────────────────────────────────────────────
 export const clamp01 = (t) => (t < 0 ? 0 : t > 1 ? 1 : t);

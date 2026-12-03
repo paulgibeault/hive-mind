@@ -11,7 +11,7 @@ import { migrate, recordKeys } from './migrate.js';
 import { createRenderer } from './render.js';
 import { bindInput, cycleAt } from './input.js';
 import { initAudio, sfx, sfxReset, cueContext } from './audio.js';
-import { refused } from './juice.js';
+import { refused, showsNumber } from './juice.js';
 import * as Reads from './reads.js';
 import * as Hint from './hint.js';
 import { honeyColour, HONEY } from './honey.js';
@@ -830,6 +830,8 @@ function act(fn, i) {
   const move = fn === Core.tap ? Reads.moveAt(s, i) : null;
   const proven = move ? Core.provenNow(s) : null;
   const sweeping = fn === Core.tap && !!s.open[i];
+  // a tapped number shows its reach, whether or not the sweep goes
+  if (sweeping && showsNumber(s, i)) { R.ranged(i, Core.rangeOf(s, i), performance.now()); kick(); }
   if (!fn(s, i)) {
     if (sweeping && refused(s, Core.nbrsOf(s.cols, s.rows), i)) {
       // the marks round it don't add up: the number shakes and knocks
@@ -844,7 +846,7 @@ function act(fn, i) {
     reads = Reads.tally(reads, verdict);
     for (const e of s.events) if (e.type === 'uncap') e.proven = verdict === 'clean';
   }
-  if (sweeping) R.swept(i, performance.now());     // before its uncaps, which follow its light
+  if (sweeping) R.swept(i, performance.now(), Core.rangeOf(s, i));     // before its uncaps, which follow its light
   drain(move && { move, proven });      // the same pre-tap read teaches a sting (#04)
   persistRun();
 }

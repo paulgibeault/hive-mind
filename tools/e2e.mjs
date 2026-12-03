@@ -482,7 +482,7 @@ const late = await H(([o, end]) => {
 assert.ok(late.during, 'the second tap came while the ripple was still running');
 assert.equal(late.o, 1, 'the second tap uncapped its cell');
 assert.equal(late.moves, mid.moves + 1, 'only the second tap was a move; the drawn-capped cell was already open');
-await page.waitForTimeout(700);
+await page.waitForTimeout(1100);   // the ripple, and the reach glow of the number tapped mid-ripple
 assert.equal(await H(() => window.__hive.running), false, 'the loop rests once the ripple is drawn');
 
 // a hold: input exposes the press's progress, the renderer draws the bubble
@@ -1060,15 +1060,22 @@ const plainOpen = await H(() => {
 });
 const [rimLit, rimDark] = await rimsAt([scout, plainOpen]);
 assert.ok(rimLit > 120 && rimDark < 90, `the Scout's rim lights its comb: ${rimLit.toFixed(0)} vs plain ${rimDark.toFixed(0)}`);
-// a sweep on it is refused, even with every guard in its range marked:
-// nothing opens, no move counts, and it doesn't shake (its tap is idle)
+// a tap on it shows its reach — its whole range glows — and, while the
+// marks in range don't add up, shakes and opens nothing
 const range = await H((i) => window.__hive.Core.ring2Of(9, 18)[i], scout);
-for (const j of await H((r) => r.filter((k) => window.__hive.s.cells[k] !== 0 && !window.__hive.s.mark[k]), range)) await holdCell(j);
-const before = await H(() => ({ open: window.__hive.s.open.join(''), moves: window.__hive.s.moves }));
+const unsettled = await H((r) => r.some((k) => !window.__hive.s.open[k] && !window.__hive.s.mark[k]), range);
+let before = await H(() => ({ open: window.__hive.s.open.join(''), moves: window.__hive.s.moves }));
 await tapCell(scout);
-await page.waitForTimeout(100);
-assert.deepEqual(await H(() => ({ open: window.__hive.s.open.join(''), moves: window.__hive.s.moves })), before, 'a Scout is never swept');
-assert.equal(await H(() => window.__hive.view.refusal), null, 'and its tap is idle, not a refusal');
+await page.waitForTimeout(60);
+assert.deepEqual(await H(() => { const g = window.__hive.view.range; return g && [g.cell, [...g.over]]; }), [scout, range], 'its range glows');
+if (unsettled && await H(() => window.__hive.s.cells.some((c, k) => c !== 0 && !window.__hive.s.open[k]))) {
+  const guardsLeft = await H((r) => r.some((k) => window.__hive.s.cells[k] !== 0 && !window.__hive.s.mark[k]), range);
+  if (guardsLeft) {
+    assert.deepEqual(await H(() => ({ open: window.__hive.s.open.join(''), moves: window.__hive.s.moves })), before, 'unmarked: no sweep');
+    assert.equal(await H(() => window.__hive.view.refusal && window.__hive.view.refusal.cell), scout, 'it shakes');
+  }
+}
+await shot('22a-scout-range');
 assert.equal(await mode(), 'play');
 await page.waitForTimeout(300);
 await shot('22-sunflower-play');
@@ -1102,6 +1109,32 @@ await page.fill('#code-in', 'su-0000abc');
 await page.press('#code-in', 'Enter');
 await waitMode('play');
 assert.deepEqual(await H(() => [window.__hive.s.hive, window.__hive.s.seed]), ['sunflower', parseInt('abc', 36)]);
+// a Scout sweeps its whole range once its marks add up (on this frame, not
+// the Pure one above: truth-placed marks make it a lucky move)
+for (let k = 0; k < 200 && !(await openScouts()).length; k++) {
+  const proven = await provenSafe();
+  const sc = await H((p) => p.find((i) => window.__hive.s.scout[i]), proven);
+  await tapCell(sc ?? proven[0]);
+}
+{
+  const [sc] = await openScouts();
+  assert.ok(sc !== undefined, 'a Scout was uncapped');
+  const rg = await H((i) => window.__hive.Core.ring2Of(9, 18)[i], sc);
+  for (const j of await H((r) => r.filter((k) => window.__hive.s.cells[k] !== 0 && !window.__hive.s.mark[k]), rg)) await holdCell(j);
+  const targets = await H((r) => r.filter((k) => !window.__hive.s.open[k] && !window.__hive.s.mark[k]), rg);
+  const outer = await H(([i, r]) => r.filter((k) => !window.__hive.Core.nbrsOf(9, 18)[i].includes(k)), [sc, rg]);
+  assert.ok(targets.some((k) => outer.includes(k)), 'something capped two steps out');
+  const moves = await H(() => window.__hive.s.moves);
+  await page.waitForTimeout(1100);
+  await tapCell(sc);
+  await page.waitForTimeout(60);
+  assert.ok(await H((ts) => ts.every((k) => window.__hive.s.open[k]), targets), 'a Scout sweeps its range');
+  assert.equal(await H(() => window.__hive.s.moves), moves + 1, 'one move');
+  assert.equal(await H(() => window.__hive.view.range && window.__hive.view.range.cell), sc, 'and its range glows');
+  assert.equal(await mode(), 'play');
+  await page.waitForTimeout(250);
+  await shot('25-scout-sweep');
+}
 await page.click('#pause'); await page.click('#quit');
 
 // landscape

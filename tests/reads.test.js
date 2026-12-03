@@ -244,13 +244,14 @@ test('specific sentences only for a full one-clue proof; everything else gets th
 
 // ── Scouts (#12) ────────────────────────────────────────────────────────────
 
-test('Scouts: a tap on one names no sweep, a sting proved by one gets the generic sentence', () => {
+test('Scouts: a tap on one names a sweep over its range, a sting proved by one gets the generic sentence', () => {
   const s = C.newGame('sunflower', 7);
   const sc = s.scout.findIndex((v, i) => v && !s.open[i]);
   assert.deepEqual(Reads.moveAt(s, sc), { type: 'reveal', cell: sc, targets: [sc] }, 'capped: an ordinary reveal');
   const { move } = play(s, Reads.fresh(), sc);
   assert.ok(move && s.open[sc]);
-  assert.equal(Reads.moveAt(s, sc), null, 'uncapped: never a sweep');
+  const range = C.ring2Of(s.cols, s.rows)[sc];
+  assert.deepEqual(Reads.moveAt(s, sc), { type: 'sweep', cell: sc, targets: range.filter((j) => !s.open[j]) }, 'uncapped: a sweep over its range');
   const g = C.ring2Of(s.cols, s.rows)[sc].find((j) => s.cells[j] === C.G);
   assert.equal(Reads.sentence(s, sc, g, C.GUARD), null);
 });

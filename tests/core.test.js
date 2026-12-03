@@ -511,7 +511,7 @@ test('no hive but Sunflower Field has a Scout; adding it moved no other frame', 
   assert.equal(fp(C.generate('wildflowers', 7)), 604351643);
 });
 
-test('Scouts: clueOf names the range, they never flood, and a sweep on one is refused', () => {
+test('Scouts: clueOf names the range, they never flood, and a sweep on one runs over its range', () => {
   const s = C.newGame('sunflower', 7);
   const nb = C.nbrsOf(s.cols, s.rows), range = C.ring2Of(s.cols, s.rows);
   const scouts = s.scout.flatMap((v, i) => (v ? [i] : []));
@@ -532,12 +532,23 @@ test('Scouts: clueOf names the range, they never flood, and a sweep on one is re
   const i = scouts.find((c) => !s.open[c]);
   assert.ok(C.reveal(s, i));
   assert.deepEqual(s.events.at(-1), { type: 'uncap', cell: i, cells: [i] });
-  // mark every guard in its range truthfully: still no sweep, nothing moves
-  for (const j of range[i]) if (s.cells[j] === C.G) C.setMark(s, j, C.MARK_G);
-  const before = JSON.stringify(s);
-  assert.equal(C.sweep(s, i), false, 'a Scout is never swept');
-  assert.equal(C.tap(s, i), false);
-  assert.equal(JSON.stringify(s), before);
+  // marks short of its count: the sweep is refused and nothing moves
+  const guards = range[i].filter((j) => s.cells[j] === C.G);
+  const outer = range[i].filter((j) => !nb[i].includes(j));
+  if (guards.length) {
+    for (const j of guards.slice(1)) C.setMark(s, j, C.MARK_G);
+    const before = JSON.stringify(s);
+    assert.equal(C.tap(s, i), false, 'one guard unmarked: no sweep');
+    assert.equal(JSON.stringify(s), before);
+  }
+  // mark every guard in its range truthfully: a tap sweeps its whole range
+  for (const j of guards) C.setMark(s, j, C.MARK_G);
+  const targets = range[i].filter((j) => !s.open[j] && s.mark[j] === C.NONE);
+  assert.ok(targets.length && targets.some((j) => outer.includes(j)), 'something capped two steps out');
+  assert.ok(C.tap(s, i));
+  assert.equal(s.phase, 'play', 'a truthful sweep never stings');
+  for (const j of range[i]) assert.ok(s.open[j] || s.mark[j], 'every cell in range is open or marked');
+  assert.equal(C.sweep(s, i), false, 'nothing left to sweep');
 });
 
 test('saves from before #12 carry no scout array: no cell is a Scout, and play goes on', () => {
