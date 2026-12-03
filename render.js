@@ -7,7 +7,9 @@
  *   uncap    the cap cracks, wax flecks fall, a glint crosses the open cell;
  *            a flood does it ring by ring out from the tapped cell
  *   sweep    the number lifts and a light runs clockwise round it; the cells
- *            open as it passes. A sweep that can't fire shakes its number
+ *            open as it passes. A sweep that can't fire shakes its number.
+ *            Either way, every cell the number counts glows briefly — its
+ *            six neighbours, or a Scout's two rings — so its reach is seen
  *   mark     the pin drops in large and settles with one bounce
  *   hold     a bubble floats up out of the pressed cell, clear of the finger,
  *            with the first choice swelling inside and its rim filling; as a
@@ -59,6 +61,7 @@ const CRACK = 0.28;              // …of which the cap cracking takes this much
 const PIN_MS = 240;
 const LIFT_MS = 260, LIGHT_MS = 110, SWEEP_STILL_MS = 120;
 const NOPE_MS = 160;
+const RANGE_MS = 1000, RANGE_STILL_MS = 800;   // a tapped number's reach glows, then fades
 const SHAKE_MS = 240, WING_MS = 40, FLASH_MS = 420, FLASH_STILL_MS = 300;
 const HOLD_SHOW = 120;           // a press younger than this is likely a tap: no bubble yet
 const DROP_MS = 150, POP_MS = 260;   // a held mark falls from its bubble, which bursts
@@ -95,6 +98,7 @@ export function createRenderer(canvas) {
     anims: new Map(),            // cell → when its uncap starts (ripple-delayed)
     sweep: null,                 // { cell, at, order }: the light running round
     refusal: null,               // { cell, at }: a sweep that couldn't fire
+    range: null,                 // { cell, at, over }: a tapped number's reach
     pins: new Map(),             // cell → when its pin went in
     sting: null,                 // { cell, at }
     smoke: null,                 // { cell, at }: the smoker's haze (#08)
@@ -627,6 +631,28 @@ export function createRenderer(canvas) {
     ctx.stroke();
   }
 
+  // a tapped number's reach: a pale wash and rim on each cell it counts, and
+  // a firmer rim on the number itself
+  function reach(rg, a) {
+    const r = layout.r;
+    ctx.save();
+    ctx.lineWidth = Math.max(1.5, r * 0.09);
+    for (const j of rg.over) {
+      const { x, y } = at(j);
+      hexPath(ctx, x, y, r * 0.9);
+      ctx.fillStyle = `rgba(255,246,220,${0.22 * a})`;
+      ctx.fill();
+      ctx.strokeStyle = `rgba(255,236,180,${0.8 * a})`;
+      ctx.stroke();
+    }
+    const { x, y } = at(rg.cell);
+    hexPath(ctx, x, y, r * 0.9);
+    ctx.strokeStyle = `rgba(255,217,120,${a})`;
+    ctx.lineWidth = Math.max(2, r * 0.14);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   /* Where a hold bubble floats for cell i: above it, clear of the thumb
    * pressing it — or, on a top row with no room above, off to the side,
    * toward the middle of the frame. */
@@ -900,6 +926,17 @@ export function createRenderer(canvas) {
     if (view.rings.length) ringPass(false, ringAlpha);
     if (view.ghosts.length) ghostPass(ringAlpha);
 
+    // a tapped number's reach: every cell it counts glows, then fades
+    const rg = view.range;
+    if (rg) {
+      const t = (now - rg.at) / RANGE_MS;
+      let a = 0;
+      if (still) { if (stillUntil(rg.at + RANGE_STILL_MS)) a = 1; else view.range = null; }
+      else if (t < 1) { a = t < 0.45 ? 1 : 1 - easeIn((t - 0.45) / 0.55); moving = true; }
+      else view.range = null;
+      if (a > 0) reach(rg, a);
+    }
+
     // sweep: the number lifts, and a light runs clockwise round it
     if (sw) {
       const el = now - sw.at;
@@ -1042,7 +1079,7 @@ export function createRenderer(canvas) {
   /** A new frame, or a resumed one: nothing is mid-moment. */
   function reset() {
     view.anims.clear(); view.pins.clear(); view.drops.clear();
-    view.sweep = view.refusal = view.sting = view.smoke = view.pour = view.hold = null;
+    view.sweep = view.refusal = view.range = view.sting = view.smoke = view.pour = view.hold = null;
     view.held = view.pop = null;
     view.glints = [];
     view.ghosts = [];
@@ -1061,10 +1098,17 @@ export function createRenderer(canvas) {
     return count;
   }
 
-  /** A sweep fired from cell i. Tell it before handing over its uncaps. */
-  function swept(i, now) {
-    view.sweep = { cell: i, at: now, order: clockwise(i, nbrsOf(layout.cols, layout.rows), layout.cols) };
+  /** A sweep fired from cell i over the cells it counts (`over`; its
+   *  neighbours by default). Tell it before handing over its uncaps. The
+   *  light runs round the inner ring, then a Scout's outer one. */
+  function swept(i, now, over) {
+    const nb = nbrsOf(layout.cols, layout.rows), inner = clockwise(i, nb, layout.cols);
+    const outer = over ? clockwise(i, { [i]: over.filter((j) => !nb[i].includes(j)) }, layout.cols) : [];
+    view.sweep = { cell: i, at: now, order: [...inner, ...outer] };
   }
+
+  /** A number at cell i was tapped: its reach (`over`) glows a moment. */
+  function ranged(i, over, now) { view.range = { cell: i, at: now, over }; }
 
   /** A sweep on cell i couldn't fire. */
   function refused(i, now) { view.refusal = { cell: i, at: now }; }
@@ -1101,6 +1145,6 @@ export function createRenderer(canvas) {
 
   return {
     resize, draw, cellAt, at, layout, view,
-    reset, uncapped, swept, refused, marked, stung, smoked, won, glint, lift,
+    reset, uncapped, swept, refused, ranged, marked, stung, smoked, won, glint, lift,
   };
 }

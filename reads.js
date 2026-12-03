@@ -16,7 +16,7 @@
  * shown anyway.
  */
 
-import { nbrsOf, minimalProof, isScout, EMPTY, NONE, QUEEN } from './core.js';
+import { nbrsOf, rangeOf, minimalProof, isScout, EMPTY, NONE, QUEEN } from './core.js';
 
 // ── the run's counters ──────────────────────────────────────────────────
 
@@ -50,7 +50,7 @@ export const railLine = (r) => `${r.clean} clean · ${isPure(r) ? 'pure' : 'assi
 /**
  * What tapping i would uncap, read before it happens:
  *   { type: 'reveal', cell: i, targets: [i] }
- *   { type: 'sweep',  cell: i, targets: [hidden unmarked neighbours] }
+ *   { type: 'sweep',  cell: i, targets: [hidden unmarked cells it counts] }
  * or null when the tap can't uncap anything. Core.tap still decides whether
  * the move is legal (a sweep needs its marks placed); this only names what
  * it would touch.
@@ -58,8 +58,8 @@ export const railLine = (r) => `${r.clean} clean · ${isPure(r) ? 'pure' : 'assi
 export function moveAt(s, i) {
   if (s.phase !== 'play' || i < 0 || i >= s.open.length) return null;
   if (!s.open[i]) return s.mark[i] === NONE ? { type: 'reveal', cell: i, targets: [i] } : null;
-  if (s.cells[i] !== EMPTY || s.broken[i] || isScout(s, i)) return null;   // broken comb and Scouts are never swept
-  const targets = nbrsOf(s.cols, s.rows)[i].filter((j) => !s.open[j] && s.mark[j] === NONE);
+  if (s.cells[i] !== EMPTY || s.broken[i]) return null;   // broken comb is never swept
+  const targets = rangeOf(s, i).filter((j) => !s.open[j] && s.mark[j] === NONE);
   return targets.length ? { type: 'sweep', cell: i, targets } : null;
 }
 

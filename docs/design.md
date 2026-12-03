@@ -71,9 +71,14 @@ over 1,000 seeds (median 8 tries, max 89, about 1.5 ms a frame on a laptop).
 
 - A Scout is a safe cell. Capped, it looks like any cap (nothing tells it
   apart before the tap); uncapped, it has a **double rim** and its number in a
-  lighter weight, a 0 included. It never floods, and it **can't be swept**:
-  a sweep is a neighbour gesture, and a Scout's number is about its range.
-  Its tap is idle (no shake: the shake means "your marks don't add up").
+  lighter weight, a 0 included. It never floods, but it **can be swept over
+  its range**: tap it once its marks account for its number and every
+  unmarked capped cell up to two steps out uncaps (the light runs the inner
+  ring, then the outer). If the marks don't add up it shakes, like a plain
+  number.
+- Any tap on an uncapped number — swept or not — washes every cell it
+  counts for a second (its six neighbours, or a Scout's range), so a
+  player can see a number's reach.
 - `core.js` keeps `scout[]` per frame (saves from before #12 have none: no
   Scouts), `ring2Of()` (cached like `nbrsOf`), and `clueOf()` returns
   `{ guards, queens, over }` for a Scout. Scouts are placed after everything
@@ -224,7 +229,8 @@ again until nothing more follows.
 
 ## Controls
 
-Tap uncaps, or sweeps a number. Two ways to mark:
+Tap uncaps, or sweeps a number (a Scout over its whole range); either way
+the number's reach glows a moment. Two ways to mark:
 
 - **Swipe** (the fast way): a sideways drag past 34 px. Right sets a guard;
   left a queen's guard in Apple Orchard, or clears where there are no

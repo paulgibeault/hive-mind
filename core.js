@@ -319,17 +319,16 @@ export function setMark(s, i, m) {
 }
 
 /**
- * Sweep around an uncapped plain number whose marks already account for it:
- * every unmarked hidden neighbour is uncapped. Broken comb can't be swept,
- * and nor can a Scout (#12): its number is about its whole range, and a
- * sweep is a neighbour gesture.
+ * Sweep around an uncapped number whose marks already account for it: every
+ * unmarked hidden cell it counts is uncapped — a plain number's neighbours,
+ * or a Scout's whole range (#12). Broken comb can't be swept.
  * Marks are the player's word — a wrong mark here stings, as in the classic.
  */
 export function sweep(s, i) {
-  if (s.phase !== 'play' || !s.open[i] || s.cells[i] !== EMPTY || s.broken[i] || isScout(s, i)) return false;
-  const nbrs = nbrsOf(s.cols, s.rows);
+  if (s.phase !== 'play' || !s.open[i] || s.cells[i] !== EMPTY || s.broken[i]) return false;
+  const over = rangeOf(s, i);
   let mg = 0, mq = 0;
-  for (const j of nbrs[i]) {
+  for (const j of over) {
     if (s.open[j] && s.cells[j] === EMPTY) continue;
     if (s.mark[j] === MARK_G) mg++;
     else if (s.mark[j] === MARK_Q) mq++;
@@ -337,7 +336,7 @@ export function sweep(s, i) {
   const want = s.queens > 0 ? [s.shown[i], s.shownH[i]] : [s.shown[i], 0];
   // one-kind hives: any mark counts toward the one kind
   const ok = s.queens > 0 ? mg === want[0] && mq === want[1] : mg + mq === want[0];
-  const targets = nbrs[i].filter((j) => !s.open[j] && s.mark[j] === NONE);
+  const targets = over.filter((j) => !s.open[j] && s.mark[j] === NONE);
   if (!ok || !targets.length) return false;
   s.moves++;
   for (const j of targets) {
